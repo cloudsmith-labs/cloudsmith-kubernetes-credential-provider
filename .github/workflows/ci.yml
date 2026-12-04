@@ -17,6 +17,11 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # exchanged for a Cloudsmith token through OIDC
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,6 +35,16 @@ jobs:
           install_args: go
           cache: true
 
+      - name: Resolve Go modules through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        uses: $/.github/actions/cloudsmith-goproxy
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          repository: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          goproxy-domain: ${{ secrets.CLOUDSMITH_DEPS_GOPROXY_DOMAIN }}
+
       - name: Test
         run: mise run test
 
@@ -42,6 +57,11 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # exchanged for a Cloudsmith token through OIDC
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +74,16 @@ jobs:
           version: 2026.8.14
           install_args: go golangci-lint
           cache: true
+
+      - name: Resolve Go modules through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        uses: $/.github/actions/cloudsmith-goproxy
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          repository: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          goproxy-domain: ${{ secrets.CLOUDSMITH_DEPS_GOPROXY_DOMAIN }}
 
       - name: Lint
         run: mise run lint

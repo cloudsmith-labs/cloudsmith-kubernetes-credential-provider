@@ -17,8 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write # exchanged for a Cloudsmith token through OIDC
       issues: write
       pull-requests: write
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +36,34 @@ jobs:
           install_args: node pnpm
           cache: true
 
+      - name: Install the Cloudsmith CLI
+        id: cloudsmith-cli
+        if: env.CLOUDSMITH_DEPS == 'true'
+        uses: $/.github/actions/install-cloudsmith-cli
+
+      # The Cloudsmith settings stay in the steps that run the CLI or pnpm. They are not in the job environment.
+      - name: Resolve npm packages through Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          NPM_REPOSITORY: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/cloudsmith.npmrc
+          CLOUDSMITH_CLI: ${{ steps.cloudsmith-cli.outputs.executable }}
+        run: |
+          printf 'registry=https://%s/%s/%s/\n' "${NPM_DOMAIN}" "${CLOUDSMITH_ORG}" "${NPM_REPOSITORY}" > "${NPM_CONFIG_USERCONFIG}"
+          "${CLOUDSMITH_CLI}" credential-helper install pnpm --no-discover --domain "${NPM_DOMAIN}"
+
+      # The pnpm launcher runs the CLI with the environment of this step.
       - name: Create tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLOUDSMITH_API_HOST: ${{ env.CLOUDSMITH_DEPS == 'true' && format('https://{0}', secrets.CLOUDSMITH_DEPS_API_HOST) || '' }}
+          CLOUDSMITH_ORG: ${{ env.CLOUDSMITH_DEPS == 'true' && secrets.CLOUDSMITH_DEPS_ORG || '' }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ env.CLOUDSMITH_DEPS == 'true' && secrets.CLOUDSMITH_DEPS_SERVICE_SLUG || '' }}
+          CLOUDSMITH_OIDC_AUDIENCE: ${{ env.CLOUDSMITH_DEPS == 'true' && format('https://github.com/{0}', github.repository_owner) || '' }}
+          RELEASE_NPMRC: ${{ env.CLOUDSMITH_DEPS == 'true' && format('{0}/cloudsmith.npmrc', runner.temp) || '/dev/null' }}
         run: mise run release-tag
