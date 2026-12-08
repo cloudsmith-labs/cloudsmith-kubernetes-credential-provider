@@ -61,6 +61,8 @@ jobs:
       - name: Create tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Cloudsmith applies its own 7-day cooldown and dates each cached version from when it was cached.
+          pnpm_config_minimum_release_age: ${{ env.CLOUDSMITH_DEPS != 'true' && '10080' || '0' }}
           CLOUDSMITH_API_HOST: ${{ env.CLOUDSMITH_DEPS == 'true' && format('https://{0}', secrets.CLOUDSMITH_DEPS_API_HOST) || '' }}
           CLOUDSMITH_ORG: ${{ env.CLOUDSMITH_DEPS == 'true' && secrets.CLOUDSMITH_DEPS_ORG || '' }}
           CLOUDSMITH_SERVICE_SLUG: ${{ env.CLOUDSMITH_DEPS == 'true' && secrets.CLOUDSMITH_DEPS_SERVICE_SLUG || '' }}
