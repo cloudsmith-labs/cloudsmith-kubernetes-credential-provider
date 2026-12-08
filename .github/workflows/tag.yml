@@ -36,10 +36,16 @@ jobs:
           install_args: node pnpm
           cache: true
 
+      # configure-environment false keeps the CLI off PATH and CLOUDSMITH_* out of the job environment.
       - name: Install the Cloudsmith CLI
         id: cloudsmith-cli
         if: env.CLOUDSMITH_DEPS == 'true'
-        uses: $/.github/actions/install-cloudsmith-cli
+        uses: cloudsmith-io/cloudsmith-cli-action@4e28851a6a46749b89079390896177df331177f3 # unreleased, cloudsmith-cli-action#68
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          oidc-service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          configure-environment: "false"
 
       # The Cloudsmith settings stay in the steps that run the CLI or pnpm. They are not in the job environment.
       - name: Resolve npm packages through Cloudsmith
@@ -52,7 +58,7 @@ jobs:
           NPM_REPOSITORY: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
           NPM_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_NPM_DOMAIN }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/cloudsmith.npmrc
-          CLOUDSMITH_CLI: ${{ steps.cloudsmith-cli.outputs.executable }}
+          CLOUDSMITH_CLI: ${{ steps.cloudsmith-cli.outputs.cli-path }}
         run: |
           printf 'registry=https://%s/%s/%s/\n' "${NPM_DOMAIN}" "${CLOUDSMITH_ORG}" "${NPM_REPOSITORY}" > "${NPM_CONFIG_USERCONFIG}"
           "${CLOUDSMITH_CLI}" credential-helper install pnpm --no-discover --domain "${NPM_DOMAIN}"
