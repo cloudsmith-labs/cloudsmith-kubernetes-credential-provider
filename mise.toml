@@ -60,9 +60,9 @@ run = "goreleaser release --clean"
 description = "Install locked release automation dependencies"
 env = {
   NPM_CONFIG_GLOBALCONFIG = "/dev/null",
-  NPM_CONFIG_USERCONFIG = "/dev/null",
+  NPM_CONFIG_USERCONFIG = "{{ get_env(name='RELEASE_NPMRC', default='/dev/null') }}",
   PNPM_CONFIG_GLOBALCONFIG = "/dev/null",
-  PNPM_CONFIG_USERCONFIG = "/dev/null",
+  PNPM_CONFIG_USERCONFIG = "{{ get_env(name='RELEASE_NPMRC', default='/dev/null') }}",
 }
 run = "pnpm install --frozen-lockfile"
 
